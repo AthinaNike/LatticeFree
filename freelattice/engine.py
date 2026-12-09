@@ -606,7 +606,7 @@ def export_fem(V, T, elem_fem, fmt, path, log):
     log("FEM mesh saved: {}\n".format(path))
 
     stl = path.rsplit(".", 1)[0] + ".stl"
-    Mesh.Mesh([[tuple(p) for p in V[t]] for t in T.tolist()]).write(stl)
+    Mesh.Mesh(freecad_facets(V, T)).write(stl)
     log("Helper STL: {}\n".format(stl))
     return qual
 
@@ -721,6 +721,29 @@ def clean_mesh(V, T, eps_rel=1e-3, log=None):
             "consistent normals (no re-welding, mesh preserved).\n"
             .format(len(Vn), len(T)))
     return Vn, T
+
+
+# Coordinate quantum (mm) applied just before handing a mesh to FreeCAD.
+# Numerical parameter, not a geometric or mechanical value.
+# FreeCAD merges the points of a triangle soup with an ordering that treats
+# two coordinates as "equal" when they differ by less than 1e-6 (MeshPoint::
+# operator<, MeshDefinitions::_fMinPointDistanceD1). That ordering is not
+# transitive: when many vertices have coordinates a few float32 ULPs apart
+# (typical of the clamped edge vertices next to grid nodes), FreeCAD fails
+# to merge some IDENTICAL points and the mesh opens (seen in CI with
+# FreeCAD 26.3: engine mesh closed, FreeCAD mesh with hundreds of open
+# edges). Snapping to a 1e-5 mm lattice makes any two coordinates either
+# identical or >= ~2.4e-6 apart after float32 rounding, so FreeCAD's
+# ordering becomes consistent. Distinct engine vertices are >= ~0.57 *
+# _T_EDGE_MIN * spacing apart, so no two of them can collapse.
+FREECAD_SNAP = 1.0e-5
+
+
+def freecad_facets(V, T, q=FREECAD_SNAP):
+    """Triangle list [[(x,y,z)]*3, ...] ready for Mesh.Mesh(), with
+    coordinates snapped to multiples of q (see FREECAD_SNAP)."""
+    Vq = np.round(np.asarray(V, dtype=np.float64) / q) * q
+    return [[tuple(p) for p in tri] for tri in Vq[T].tolist()]
 
 
 def _signed_volume(V, T):

@@ -208,6 +208,17 @@ def test_grid_aligned_faces_give_manifold_mesh(tpms, side, cell, rho,
     assert len(cKDTree(V).query_pairs(s * 1e-3)) == 0
     assert engine._signed_volume(V, T) > 0
 
+    # Hand-off to FreeCAD: after snapping and float32 conversion (FreeCAD
+    # stores float32), no vertex collapses onto another, and on every axis
+    # two coordinates are either identical or farther apart than FreeCAD's
+    # 1e-6 point tolerance (keeps its point-merge ordering consistent).
+    facets = np.array(engine.freecad_facets(V, T), dtype=np.float32)
+    P32 = facets.reshape(-1, 3)
+    assert len(np.unique(P32, axis=0)) == len(V)
+    for a in range(3):
+        u = np.unique(P32[:, a].astype(np.float64))
+        assert np.diff(u).min() > 1e-6
+
 
 def test_taubin_keeps_topology_and_volume():
     r, s = 5.0, 0.35

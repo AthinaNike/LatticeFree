@@ -53,7 +53,7 @@ def test_lattice_in_real_box_is_a_valid_freecad_solid(tpms):
 
     # 2) triangle-soup hand-off (FreeCAD merges points), as commands.py,
     #    then FreeCAD's own topology analysed with numpy
-    m = Mesh.Mesh([[tuple(p) for p in V[tri]] for tri in T.tolist()])
+    m = Mesh.Mesh(engine.freecad_facets(V, T))
     pts, fcs = m.Topology
     FP = np.array([[p.x, p.y, p.z] for p in pts])
     FT = np.array(fcs, dtype=np.int64)
