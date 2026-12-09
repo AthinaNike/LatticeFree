@@ -25,9 +25,6 @@ jobs:
   freecad:
     name: FreeCAD headless smoke test
     runs-on: ubuntu-latest
-    # Not yet verified on a real runner: keep it informative until the
-    # first green run, then remove this line.
-    continue-on-error: true
     defaults:
       run:
         shell: bash -el {0}
