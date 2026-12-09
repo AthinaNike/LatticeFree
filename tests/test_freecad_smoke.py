@@ -51,16 +51,22 @@ def test_lattice_in_real_box_is_a_valid_freecad_solid(tpms):
     hist = dict(zip(*np.unique(counts, return_counts=True)))
     assert set(hist) == {2}, "engine mesh edge-use histogram: {}".format(hist)
 
-    # 2) indexed hand-off (no point merging by FreeCAD)
-    mi = Mesh.Mesh(([tuple(p) for p in V.tolist()],
-                   [tuple(f) for f in T.tolist()]))
-    # 3) triangle-soup hand-off (FreeCAD merges points), as commands.py
+    # 2) triangle-soup hand-off (FreeCAD merges points), as commands.py,
+    #    then FreeCAD's own topology analysed with numpy
     m = Mesh.Mesh([[tuple(p) for p in V[tri]] for tri in T.tolist()])
-    info = ("V={} F={} | indexed: P={} F={} solid={} nonman={} | "
-            "soup: P={} F={} solid={} nonman={}".format(
-                len(V), len(T), mi.CountPoints, mi.CountFacets,
-                mi.isSolid(), mi.hasNonManifolds(), m.CountPoints,
-                m.CountFacets, m.isSolid(), m.hasNonManifolds()))
+    pts, fcs = m.Topology
+    FP = np.array([[p.x, p.y, p.z] for p in pts])
+    FT = np.array(fcs, dtype=np.int64)
+    FE = np.sort(np.concatenate([FT[:, [0, 1]], FT[:, [1, 2]],
+                                 FT[:, [2, 0]]]), axis=1)
+    fu, fc = np.unique(FE, axis=0, return_counts=True)
+    fhist = dict(zip(*np.unique(fc, return_counts=True)))
+    bad = FP[np.unique(fu[fc != 2])] if np.any(fc != 2) else FP[:0]
+    info = ("engine V={} F={} | FreeCAD P={} F={} edge-use={} "
+            "solid={} nonman={} | first bad points: {}".format(
+                len(V), len(T), m.CountPoints, m.CountFacets, fhist,
+                m.isSolid(), m.hasNonManifolds(),
+                np.round(bad[:6], 5).tolist()))
     print(info)
     assert m.CountFacets == len(T), info
     assert not m.hasNonManifolds(), info
