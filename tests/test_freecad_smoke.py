@@ -52,7 +52,8 @@ def test_lattice_in_real_box_is_a_valid_freecad_solid(tpms):
     assert set(hist) == {2}, "engine mesh edge-use histogram: {}".format(hist)
 
     # 2) indexed hand-off (no point merging by FreeCAD)
-    mi = Mesh.Mesh((V.tolist(), T.tolist()))
+    mi = Mesh.Mesh(([tuple(p) for p in V.tolist()],
+                   [tuple(f) for f in T.tolist()]))
     # 3) triangle-soup hand-off (FreeCAD merges points), as commands.py
     m = Mesh.Mesh([[tuple(p) for p in V[tri]] for tri in T.tolist()])
     info = ("V={} F={} | indexed: P={} F={} solid={} nonman={} | "
