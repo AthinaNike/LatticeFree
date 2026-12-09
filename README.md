@@ -115,7 +115,9 @@ analysis-quality elements.
 
 ## Requirements
 
-- **FreeCAD 1.0+** (uses the bundled Python, PySide, and `Mesh`/`Part` modules).
+- **FreeCAD 1.0+**, including **26.3** (uses the bundled Python, PySide, and
+  `Mesh`/`Part` modules; FreeCAD 26.3 ships Python 3.13, PySide6 6.11,
+  numpy 2.5 and scipy 1.18).
 - **numpy** — bundled with FreeCAD.
 - **scipy** — *optional*; if present, the signed distance field is computed
   exactly (Euclidean), otherwise a built-in fallback is used.
@@ -124,14 +126,31 @@ analysis-quality elements.
 ## Installation (manual)
 
 LatticeFree is a standard FreeCAD external workbench. Copy the `LatticeFree`
-folder into your FreeCAD `Mod` directory:
+folder into your FreeCAD user `Mod` directory. Since FreeCAD 1.1 this
+directory is versioned (`v1-1`, and a new one for each release):
 
 - **macOS:** `~/Library/Application Support/FreeCAD/v1-1/Mod/`
-- **Windows:** `%APPDATA%\FreeCAD\Mod\`
-- **Linux:** `~/.local/share/FreeCAD/Mod/`
+- **Windows:** `%APPDATA%\FreeCAD\v1-1\Mod\`
+- **Linux:** `~/.local/share/FreeCAD/v1-1/Mod/`
 
-The final path must look like `.../Mod/LatticeFree/InitGui.py`. Fully quit and
-restart FreeCAD, then pick **LatticeFree** in the workbench selector.
+To be sure of the exact location on your installation, type this in
+FreeCAD's Python console (View → Panels → Python console) and add `Mod` to
+the result:
+
+```python
+App.getUserAppDataDir()
+```
+
+The final path must look like `.../Mod/LatticeFree/InitGui.py`. A ZIP
+downloaded from GitHub unpacks to a folder with a longer name
+(e.g. `LatticeFree-LatticeFree---FreeCAD-workbench`): it works as is, but
+renaming it to `LatticeFree` keeps things tidy. Fully quit and restart
+FreeCAD, then pick **LatticeFree** in the workbench selector.
+
+**Upgrading FreeCAD (e.g. 1.1 → 26.3):** the new release uses a new versioned
+user directory. At first start FreeCAD asks whether to copy the previous
+configuration; if you choose a fresh default configuration, copy the
+`LatticeFree` folder into the new `Mod` directory by hand.
 
 ## Usage
 

@@ -7,14 +7,17 @@ workbenches that load correctly on this installation). Everything that
 can fail (icon, command imports) is isolated in try/except, so an
 error can never prevent the workbench registration.
 
+FreeCAD runs this file with exec() inside its loader (FreeCADGuiInit,
+DirModGui.run_init_gui in FreeCAD 26.3): top-level imports here are NOT
+visible from inside the methods below, which only see the loader's own
+globals (e.g. 'os' is not one of them). Every method therefore imports
+what it needs locally.
+
 External name: LatticeFree (Mod/LatticeFree folder, class
 LatticeFreeWorkbench, LatticeFree labels). The internal Python package
 stays 'freelattice' and the legacy command 'FreeLattice_Genera': these
 are internal names invisible to the user.
 """
-
-import os
-import FreeCAD as App
 
 
 class LatticeFreeWorkbench(Workbench):  # noqa: F821  (Workbench iniettato da FreeCAD)
@@ -24,12 +27,16 @@ class LatticeFreeWorkbench(Workbench):  # noqa: F821  (Workbench iniettato da Fr
     ToolTip = "TPMS lattice infill generator (Gyroid, Schwarz P, Diamond)"
 
     def __init__(self):
-        # Defensive icon path: an error here must never prevent the
+        # The icon path is resolved from the installed package, so it
+        # works whatever the folder is called (a GitHub ZIP unpacks to
+        # 'LatticeFree-LatticeFree---FreeCAD-workbench') and in whatever
+        # Mod directory FreeCAD found it (versioned user dir, Macro/Mod,
+        # Addon Manager...). An error here must never prevent the
         # workbench registration at startup.
         try:
-            icon = os.path.join(App.getUserAppDataDir(), "Mod",
-                                "LatticeFree", "Resources", "icons",
-                                "freelattice.svg")
+            import os
+            from freelattice import resources
+            icon = resources.icon_path()
             if os.path.isfile(icon):
                 self.__class__.Icon = icon
         except Exception:
@@ -37,6 +44,7 @@ class LatticeFreeWorkbench(Workbench):  # noqa: F821  (Workbench iniettato da Fr
 
     def Initialize(self):
         # Called the first time the workbench is activated.
+        import FreeCAD as App
         try:
             from freelattice import commands  # noqa: F401  (registra i comandi)
             cmds = list(commands.TPMS_COMMANDS)
@@ -50,6 +58,7 @@ class LatticeFreeWorkbench(Workbench):  # noqa: F821  (Workbench iniettato da Fr
                 + traceback.format_exc() + "\n")
 
     def Activated(self):
+        import FreeCAD as App
         App.Console.PrintMessage("LatticeFree attivo.\n")
 
     def Deactivated(self):
