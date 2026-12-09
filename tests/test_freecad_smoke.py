@@ -44,8 +44,24 @@ def test_lattice_in_real_box_is_a_valid_freecad_solid(tpms):
     V, T = engine.weld_vertices(tris, s * 1e-3)
     V, T = engine.clean_mesh(V, T)
 
+    # 1) the engine's own mesh must already be a closed 2-manifold
+    E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]),
+                axis=1)
+    _, counts = np.unique(E, axis=0, return_counts=True)
+    hist = dict(zip(*np.unique(counts, return_counts=True)))
+    assert set(hist) == {2}, "engine mesh edge-use histogram: {}".format(hist)
+
+    # 2) indexed hand-off (no point merging by FreeCAD)
+    mi = Mesh.Mesh((V.tolist(), T.tolist()))
+    # 3) triangle-soup hand-off (FreeCAD merges points), as commands.py
     m = Mesh.Mesh([[tuple(p) for p in V[tri]] for tri in T.tolist()])
-    assert m.CountFacets == len(T)
-    assert not m.hasNonManifolds()
-    assert m.isSolid()
+    info = ("V={} F={} | indexed: P={} F={} solid={} nonman={} | "
+            "soup: P={} F={} solid={} nonman={}".format(
+                len(V), len(T), mi.CountPoints, mi.CountFacets,
+                mi.isSolid(), mi.hasNonManifolds(), m.CountPoints,
+                m.CountFacets, m.isSolid(), m.hasNonManifolds()))
+    print(info)
+    assert m.CountFacets == len(T), info
+    assert not m.hasNonManifolds(), info
+    assert m.isSolid(), info
     assert 0.0 < m.Volume < side ** 3
