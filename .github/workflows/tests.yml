@@ -42,5 +42,8 @@ jobs:
             numpy
             scipy
             pytest
+      # conda-forge installs FreeCAD.so and the Part/Mesh modules in
+      # $CONDA_PREFIX/lib, which is not on Python's default path.
+      - run: echo "PYTHONPATH=$CONDA_PREFIX/lib" >> "$GITHUB_ENV"
       - run: python -c "import FreeCAD; print(FreeCAD.Version())"
       - run: python -m pytest -q -rs tests/test_freecad_smoke.py
