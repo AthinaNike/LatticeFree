@@ -23,6 +23,7 @@ except ImportError:
     QtWidgets = QtGui
 
 from . import engine
+from . import resources
 
 
 def generate(cell_size, density, spacing, t_shell, demo_box,
@@ -614,13 +615,8 @@ class CommandGenerateTPMS:
         self.label = engine.TPMS[tpms_type]["label"]
 
     def GetResources(self):
-        icondir = os.path.join(App.getUserAppDataDir(), "Mod",
-                               "LatticeFree", "Resources", "icons")
-        icon = os.path.join(icondir, self.icona)
-        if not os.path.isfile(icon):
-            icon = os.path.join(icondir, "freelattice.svg")
         return {
-            "Pixmap": icon,
+            "Pixmap": resources.icon_path(self.icona),
             "MenuText": "Generate {} infill".format(self.label),
             "ToolTip": ("Fills a solid with a {} infill: shell, "
                         "fillet, density, grading, FEM export."
@@ -632,7 +628,10 @@ class CommandGenerateTPMS:
 
     def Activated(self):
         dlg = TPMSDialog(self.tpms_type)
-        if dlg.exec_() == QtWidgets.QDialog.Accepted:
+        # exec() on PySide6 (FreeCAD 1.x/26.x); exec_() is deprecated there
+        # but is the only name on old PySide2 builds.
+        run = getattr(dlg, "exec", None) or dlg.exec_
+        if run() == QtWidgets.QDialog.Accepted:
             try:
                 generate(**dlg.parameters())
             except Exception as e:
