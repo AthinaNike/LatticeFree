@@ -52,9 +52,26 @@ for c in (1, 2, 4, 8, 3, 5, 9, 6, 10, 12):
     _CASES[15 - c] = _CASES[c]
 
 
+# Minimum distance of an edge vertex from either grid node, as a fraction
+# of the edge length. Numerical meshing parameter (not a material or
+# calibration value). When the field is exactly (or almost) zero on a
+# node - e.g. a CAD face or the inner shell surface falling exactly on
+# the grid - every edge touching that node would put its vertex ON the
+# node: vertices of different edges coincide, weld_vertices() merges
+# them, the resulting degenerate triangles are dropped and some edges end
+# up shared by 4 faces (non-manifold mesh, rejected by FreeCAD's
+# Mesh.isSolid()/hasNonManifolds()). Keeping each vertex at least
+# _T_EDGE_MIN from the nodes keeps vertices of different edges at least
+# ~0.57 * _T_EDGE_MIN * spacing apart (well above the 1e-3 * spacing weld
+# tolerance), so welding becomes purely topological. Geometric cost: a
+# surface lying exactly on grid nodes moves by at most
+# _T_EDGE_MIN * spacing (0.005 mm at 0.5 mm spacing).
+_T_EDGE_MIN = 0.01
+
+
 def _interp(pa, pb, va, vb):
     t = va / (va - vb)
-    t = np.clip(t, 0.0, 1.0)
+    t = np.clip(t, _T_EDGE_MIN, 1.0 - _T_EDGE_MIN)
     return pa + t[:, None] * (pb - pa)
 
 

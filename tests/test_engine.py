@@ -166,6 +166,49 @@ def test_box_lattice_pipeline_watertight(tpms):
     assert 0.35 < frac < 0.65
 
 
+def _box_tris(side):
+    """Closed, outward-oriented 12-triangle cube [0, side]^3."""
+    P = np.array([[x, y, z] for x in (0.0, side) for y in (0.0, side)
+                  for z in (0.0, side)])
+    F = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5],
+                  [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6],
+                  [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
+    return P, F
+
+
+@pytest.mark.parametrize("tpms", TYPES)
+@pytest.mark.parametrize("side,cell,rho,shell,s", [
+    (20.0, 10.0, 0.30, 1.0, 0.5),   # case caught by the FreeCAD smoke test
+    (30.0, 8.0, 0.40, 1.0, 0.6),
+    (10.0, 5.0, 0.15, 0.5, 0.25),
+])
+def test_grid_aligned_faces_give_manifold_mesh(tpms, side, cell, rho,
+                                               shell, s):
+    """Real-part SDF path with the part faces AND the inner shell surface
+    lying exactly on grid nodes (field == 0 on thousands of nodes): the
+    mesh must still be a closed 2-manifold, with no two vertices closer
+    than the weld tolerance (FreeCAD's Mesh.Mesh would merge them)."""
+    from scipy.spatial import cKDTree
+
+    P, F = _box_tris(side)
+    pad = 2 * s
+    x = engine._axis_samples(-pad, side + pad, s)
+    occ = engine.occupancy_from_tris(P, F, x, x, x, s)
+    band = min(max(2.5 * s, shell + 0.5 + 1.5 * s), 10 * s)
+    sdf = engine.sdf_coarse(occ, s, band + 2 * s)
+    sdf = engine.refine_band(P, F, x, x, x, sdf, band)
+    X, Y, Z = np.meshgrid(x, x, x, indexing="ij")
+    t = engine.density_to_isovalue(rho, tpms)
+    gy = engine.tpms_field(X, Y, Z, cell, t, tpms)
+    field = engine.final_field(sdf, gy, shell, 0.5).astype(np.float32)
+    assert np.count_nonzero(field == 0) > 0   # the hard case is exercised
+
+    V, T = _mesh_from_field(x, field, s)
+    assert np.all(_edge_counts(T) == 2), "mesh has open/non-manifold edges"
+    assert len(cKDTree(V).query_pairs(s * 1e-3)) == 0
+    assert engine._signed_volume(V, T) > 0
+
+
 def test_taubin_keeps_topology_and_volume():
     r, s = 5.0, 0.35
     n = int(round(14.0 / s)) + 1
