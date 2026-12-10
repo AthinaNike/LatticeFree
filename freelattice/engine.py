@@ -69,9 +69,26 @@ for c in (1, 2, 4, 8, 3, 5, 9, 6, 10, 12):
     _CASES[15 - c] = _CASES[c]
 
 
+# Minimum distance of an edge vertex from either grid node, as a fraction
+# of the edge length. Numerical meshing parameter (not a material or
+# calibration value). When the field is exactly (or almost) zero on a
+# node - e.g. a CAD face or the inner shell surface falling exactly on
+# the grid - every edge touching that node would put its vertex ON the
+# node: vertices of different edges coincide, weld_vertices() merges
+# them, the resulting degenerate triangles are dropped and some edges end
+# up shared by 4 faces (non-manifold mesh, rejected by FreeCAD's
+# Mesh.isSolid()/hasNonManifolds()). Keeping each vertex at least
+# _T_EDGE_MIN from the nodes keeps vertices of different edges at least
+# ~0.57 * _T_EDGE_MIN * spacing apart (well above the 1e-3 * spacing weld
+# tolerance), so welding becomes purely topological. Geometric cost: a
+# surface lying exactly on grid nodes moves by at most
+# _T_EDGE_MIN * spacing (0.005 mm at 0.5 mm spacing).
+_T_EDGE_MIN = 0.01
+
+
 def _interp(pa, pb, va, vb):
     t = va / (va - vb)
-    t = np.clip(t, 0.0, 1.0)
+    t = np.clip(t, _T_EDGE_MIN, 1.0 - _T_EDGE_MIN)
     return pa + t[:, None] * (pb - pa)
 
 
@@ -136,7 +153,7 @@ def marching_tetrahedra(x, y, z, vol):
                 tri_pts[flip] = tri_pts[flip][:, [0, 2, 1], :]
                 tris.append(tri_pts)
     if not tris:
-        raise RuntimeError("Nessuna superficie trovata: controlla i parameters.")
+        raise RuntimeError("Nessuna superficie trovata: controlla i parametri.")
     return np.concatenate(tris, axis=0)
 
 
@@ -534,6 +551,24 @@ def taubin(V, T, iterazioni=8, lam=0.5, mu=-0.53):
 # FEM EXPORT — mid-surface (single wall) + Gmsh remeshing
 # ======================================================================
 
+def _trilinear(vol, x, y, z, P):
+    """Trilinear interpolation of vol (on the uniform axes x, y, z) at the
+    points P (n, 3); points outside the grid take the boundary value."""
+    idx, frac = [], []
+    for a, ax in enumerate((x, y, z)):
+        f = (P[:, a] - float(ax[0])) / float(ax[1] - ax[0])
+        i = np.clip(np.floor(f).astype(np.int64), 0, len(ax) - 2)
+        idx.append(i)
+        frac.append(np.clip(f - i, 0.0, 1.0))
+    (i, j, k), (u, v, w) = idx, frac
+    out = np.zeros(len(P), dtype=np.float64)
+    for di, wu in ((0, 1.0 - u), (1, u)):
+        for dj, wv in ((0, 1.0 - v), (1, v)):
+            for dk, ww in ((0, 1.0 - w), (1, w)):
+                out += wu * wv * ww * vol[i + di, j + dj, k + dk]
+    return out
+
+
 def mid_surface(bb_min, bb_max, cell_size, spacing_gen,
                      target_tris=None, target_P=None, log=None,
                      tpms_type=TPMS_DEFAULT):
@@ -551,33 +586,32 @@ def mid_surface(bb_min, bb_max, cell_size, spacing_gen,
     g = TPMS[tpms_type]["g"](k * X, k * Y, k * Z).astype(np.float32)
     del X, Y, Z
 
-    # clip to the component: keep f=0 only inside sdf>0
+    # clip to the component: keep g=0 only inside sdf>0
     if target_tris is not None:
         occ = occupancy_from_tris(target_P, target_tris, x, y, z,
                                 spacing_gen, log)
         sdf = sdf_coarse(occ, spacing_gen, 4 * spacing_gen)
         del occ
-        # combined field: mid-surface (g=0) intersected with the solid.
-        # |g| is used as an "ultra-thin wall" cut by the sdf:
-        # extract the isosurface of g, then drop outside triangles.
-        field = g.copy()
-        field[sdf < 0] = np.nan   # marcatore: fuori dal pezzo
-    else:
-        field = g
 
-    # marching tetrahedra on the g=0 isosurface (NaN handled as outside)
-    safe = np.where(np.isfinite(field), field, np.float32(1.0e3))
-    safe += np.float32(1.0e-4) * spacing_gen
-    tris = marching_tetrahedra(x, y, z, safe)
+    # Marching tetrahedra on the g=0 isosurface of the WHOLE grid; the
+    # clip to the part is done afterwards, per triangle. Do not overwrite
+    # g outside the part with a large constant: wherever g < 0 just inside
+    # the part skin, that jump creates a spurious isosurface ALONG the
+    # skin (seen on a sphere: 17-30% of the exported area, up to 1.3 mm
+    # off g=0), which then ends up in the FEM shell mesh.
+    tris = marching_tetrahedra(x, y, z, g + np.float32(1.0e-4) * spacing_gen)
 
-    # drop triangles whose barycenter falls outside the part
+    # drop triangles whose barycenter falls outside the part (sdf read
+    # trilinearly at the barycenter: the lower-corner node alone is biased
+    # outwards by up to one cell on the +x/+y/+z sides)
     if target_tris is not None:
-        cen = tris.mean(axis=1)
-        ix = np.clip(np.searchsorted(x, cen[:, 0]) - 1, 0, len(x) - 2)
-        iy = np.clip(np.searchsorted(y, cen[:, 1]) - 1, 0, len(y) - 2)
-        iz = np.clip(np.searchsorted(z, cen[:, 2]) - 1, 0, len(z) - 2)
-        dentro = sdf[ix, iy, iz] > 0
+        dentro = _trilinear(sdf, x, y, z, tris.mean(axis=1)) > 0
         tris = tris[dentro]
+        if len(tris) == 0:
+            # g=0 crosses the grid but not the part (cell much larger
+            # than the part): same message as marching_tetrahedra()
+            raise RuntimeError(
+                "Nessuna superficie trovata: controlla i parametri.")
 
     V, T = weld_vertices(tris, spacing_gen * 1e-3)
     return V, T
@@ -606,7 +640,7 @@ def export_fem(V, T, elem_fem, fmt, path, log):
     log("FEM mesh saved: {}\n".format(path))
 
     stl = path.rsplit(".", 1)[0] + ".stl"
-    Mesh.Mesh([[tuple(p) for p in V[t]] for t in T.tolist()]).write(stl)
+    Mesh.Mesh(freecad_facets(V, T)).write(stl)
     log("Helper STL: {}\n".format(stl))
     return qual
 
@@ -666,18 +700,27 @@ def _write_msh(V, T, path):
 # GENERATION
 # ======================================================================
 
+def _axis_count(lo, hi, spacing):
+    """Number of samples _axis_samples() puts on [lo, hi]."""
+    return max(8, int(np.ceil((hi - lo) / spacing)) + 1)
+
+
 def _axis_samples(lo, hi, spacing):
-    n = max(8, int(np.ceil((hi - lo) / spacing)) + 1)
-    return np.linspace(lo, hi, n, dtype=np.float32)
+    return np.linspace(lo, hi, _axis_count(lo, hi, spacing),
+                      dtype=np.float32)
 
 
 def estimate_points(bb_min, bb_max, spacing):
+    """Grid points generate() allocates for this bounding box.
+
+    Uses exactly the same padded bounds as generate()/_axis_samples():
+    computing the extent as (bb_max - bb_min + 2*pad) instead rounds
+    differently when the extent is an exact multiple of the spacing,
+    and the estimate was then one grid plane off on that axis."""
     pad = 2 * spacing
     tot = 1
     for a in range(3):
-        n = max(8, int(np.ceil(
-            (bb_max[a] - bb_min[a] + 2 * pad) / spacing)) + 1)
-        tot *= n
+        tot *= _axis_count(bb_min[a] - pad, bb_max[a] + pad, spacing)
     return tot
 
 
@@ -721,6 +764,29 @@ def clean_mesh(V, T, eps_rel=1e-3, log=None):
             "consistent normals (no re-welding, mesh preserved).\n"
             .format(len(Vn), len(T)))
     return Vn, T
+
+
+# Coordinate quantum (mm) applied just before handing a mesh to FreeCAD.
+# Numerical parameter, not a geometric or mechanical value.
+# FreeCAD merges the points of a triangle soup with an ordering that treats
+# two coordinates as "equal" when they differ by less than 1e-6 (MeshPoint::
+# operator<, MeshDefinitions::_fMinPointDistanceD1). That ordering is not
+# transitive: when many vertices have coordinates a few float32 ULPs apart
+# (typical of the clamped edge vertices next to grid nodes), FreeCAD fails
+# to merge some IDENTICAL points and the mesh opens (seen in CI with
+# FreeCAD 26.3: engine mesh closed, FreeCAD mesh with hundreds of open
+# edges). Snapping to a 1e-5 mm lattice makes any two coordinates either
+# identical or >= ~2.4e-6 apart after float32 rounding, so FreeCAD's
+# ordering becomes consistent. Distinct engine vertices are >= ~0.57 *
+# _T_EDGE_MIN * spacing apart, so no two of them can collapse.
+FREECAD_SNAP = 1.0e-5
+
+
+def freecad_facets(V, T, q=FREECAD_SNAP):
+    """Triangle list [[(x,y,z)]*3, ...] ready for Mesh.Mesh(), with
+    coordinates snapped to multiples of q (see FREECAD_SNAP)."""
+    Vq = np.round(np.asarray(V, dtype=np.float64) / q) * q
+    return [[tuple(p) for p in tri] for tri in Vq[T].tolist()]
 
 
 def _signed_volume(V, T):
