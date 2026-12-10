@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  engine:
+    name: engine (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install numpy scipy pytest
+      - run: python -m pytest -q -rs
+
+  freecad:
+    name: FreeCAD headless smoke test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: fc
+          create-args: >-
+            -c conda-forge
+            freecad>=1.0
+            numpy
+            scipy
+            pytest
+      # conda-forge installs FreeCAD.so and the Part/Mesh modules in
+      # $CONDA_PREFIX/lib, which is not on Python's default path.
+      - run: echo "PYTHONPATH=$CONDA_PREFIX/lib" >> "$GITHUB_ENV"
+      - run: python -c "import FreeCAD; print(FreeCAD.Version())"
+      - run: python -m pytest -q -rs tests/test_freecad_smoke.py

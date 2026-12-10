@@ -69,9 +69,26 @@ for c in (1, 2, 4, 8, 3, 5, 9, 6, 10, 12):
     _CASES[15 - c] = _CASES[c]
 
 
+# Minimum distance of an edge vertex from either grid node, as a fraction
+# of the edge length. Numerical meshing parameter (not a material or
+# calibration value). When the field is exactly (or almost) zero on a
+# node - e.g. a CAD face or the inner shell surface falling exactly on
+# the grid - every edge touching that node would put its vertex ON the
+# node: vertices of different edges coincide, weld_vertices() merges
+# them, the resulting degenerate triangles are dropped and some edges end
+# up shared by 4 faces (non-manifold mesh, rejected by FreeCAD's
+# Mesh.isSolid()/hasNonManifolds()). Keeping each vertex at least
+# _T_EDGE_MIN from the nodes keeps vertices of different edges at least
+# ~0.57 * _T_EDGE_MIN * spacing apart (well above the 1e-3 * spacing weld
+# tolerance), so welding becomes purely topological. Geometric cost: a
+# surface lying exactly on grid nodes moves by at most
+# _T_EDGE_MIN * spacing (0.005 mm at 0.5 mm spacing).
+_T_EDGE_MIN = 0.01
+
+
 def _interp(pa, pb, va, vb):
     t = va / (va - vb)
-    t = np.clip(t, 0.0, 1.0)
+    t = np.clip(t, _T_EDGE_MIN, 1.0 - _T_EDGE_MIN)
     return pa + t[:, None] * (pb - pa)
 
 
@@ -606,7 +623,7 @@ def export_fem(V, T, elem_fem, fmt, path, log):
     log("FEM mesh saved: {}\n".format(path))
 
     stl = path.rsplit(".", 1)[0] + ".stl"
-    Mesh.Mesh([[tuple(p) for p in V[t]] for t in T.tolist()]).write(stl)
+    Mesh.Mesh(freecad_facets(V, T)).write(stl)
     log("Helper STL: {}\n".format(stl))
     return qual
 
@@ -721,6 +738,29 @@ def clean_mesh(V, T, eps_rel=1e-3, log=None):
             "consistent normals (no re-welding, mesh preserved).\n"
             .format(len(Vn), len(T)))
     return Vn, T
+
+
+# Coordinate quantum (mm) applied just before handing a mesh to FreeCAD.
+# Numerical parameter, not a geometric or mechanical value.
+# FreeCAD merges the points of a triangle soup with an ordering that treats
+# two coordinates as "equal" when they differ by less than 1e-6 (MeshPoint::
+# operator<, MeshDefinitions::_fMinPointDistanceD1). That ordering is not
+# transitive: when many vertices have coordinates a few float32 ULPs apart
+# (typical of the clamped edge vertices next to grid nodes), FreeCAD fails
+# to merge some IDENTICAL points and the mesh opens (seen in CI with
+# FreeCAD 26.3: engine mesh closed, FreeCAD mesh with hundreds of open
+# edges). Snapping to a 1e-5 mm lattice makes any two coordinates either
+# identical or >= ~2.4e-6 apart after float32 rounding, so FreeCAD's
+# ordering becomes consistent. Distinct engine vertices are >= ~0.57 *
+# _T_EDGE_MIN * spacing apart, so no two of them can collapse.
+FREECAD_SNAP = 1.0e-5
+
+
+def freecad_facets(V, T, q=FREECAD_SNAP):
+    """Triangle list [[(x,y,z)]*3, ...] ready for Mesh.Mesh(), with
+    coordinates snapped to multiples of q (see FREECAD_SNAP)."""
+    Vq = np.round(np.asarray(V, dtype=np.float64) / q) * q
+    return [[tuple(p) for p in tri] for tri in Vq[T].tolist()]
 
 
 def _signed_volume(V, T):
