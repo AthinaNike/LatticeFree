@@ -180,8 +180,9 @@ def generate(cell_size, density, spacing, t_shell, demo_box,
     V, T = engine.clean_mesh(V, T, log=log)
 
     log("Building FreeCAD mesh...\n")
-    soup = V[T]
-    m = Mesh.Mesh([[tuple(p) for p in tri] for tri in soup.tolist()])
+    # Coordinates snapped so FreeCAD's point merging is reliable
+    # (see engine.FREECAD_SNAP).
+    m = Mesh.Mesh(engine.freecad_facets(V, T))
     # Weld the coincident points of the triangle soup: essential and
     # NON-destructive (points are bit-identical, so it only merges true
     # duplicates and rebuilds the watertight connectivity).
