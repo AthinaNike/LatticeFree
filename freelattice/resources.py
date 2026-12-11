@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Location of the workbench resources (icons).
 
 Paths are resolved from this file's own location, never from
