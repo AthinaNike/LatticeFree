@@ -258,11 +258,10 @@ def generate(cell_size, density, spacing, t_shell, demo_box,
     else:
         gy = engine.tpms_field(X, Y, Z, cell_size, thickness, tpms)
     del X, Y, Z
-    F_field = engine.final_field(sdf, gy, t_shell, r_blend)
-    del sdf, gy
-    if keepF is not None:
-        F_field = engine.smooth_max(F_field, keepF, r_blend)
-        del keepF
+    # keepF (solid map / solid zones) is merged inside final_field, which
+    # clips the result to the part so nothing grows past the outer skin
+    F_field = engine.final_field(sdf, gy, t_shell, r_blend, keep=keepF)
+    del sdf, gy, keepF
     F_field += np.float32(1.0e-4) * spacing
 
     log("Marching tetrahedra...\n")
