@@ -494,14 +494,34 @@ def smooth_max(a, b, k):
     return np.maximum(a, b) + 0.25 * k * h * h
 
 
-def final_field(sdf, gy, t_shell, r_blend=0.0):
+def final_field(sdf, gy, t_shell, r_blend=0.0, keep=None):
+    """Implicit field of the generated part (positive inside).
+
+    sdf: signed distance of the part (positive inside); gy: TPMS field;
+    t_shell: outer shell thickness (0 = exposed lattice); r_blend: fillet
+    radius of the soft unions; keep: optional field of regions that must
+    be fully SOLID (topology-optimization solid map and solid zones
+    around the FEM connections), positive inside those regions.
+
+    The soft union (smooth_max) lifts the field by up to r_blend/4 where
+    its two operands are close. On the outer skin, where shell and solid
+    zones both follow sdf, that lift pushed the surface OUTSIDE the part.
+    The result is therefore clipped to sdf: the generated solid never
+    grows past the original body, fillets stay inside.
+    """
     if t_shell > 0.0:
         skin = np.minimum(sdf, t_shell - sdf)
         core = sdf - t_shell
         infill = np.minimum(core, gy)
         # soft union: the shell-lattice junction is born filleted
-        return smooth_max(skin, infill, r_blend)
-    return np.minimum(sdf, gy)
+        F = smooth_max(skin, infill, r_blend)
+    else:
+        F = np.minimum(sdf, gy)
+    if keep is not None:
+        F = smooth_max(F, keep, r_blend)
+    if r_blend > 0.0 or keep is not None:
+        F = np.minimum(F, sdf)
+    return F
 
 
 # ======================================================================
