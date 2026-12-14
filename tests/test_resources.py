@@ -171,12 +171,14 @@ def test_icons_resolve_whatever_the_folder_name(tmp_path, folder):
 
     icon_dir = os.path.join(root, "Resources", "icons")
     assert out["wb_icon"] == os.path.join(icon_dir, resources.DEFAULT_ICON)
+    # V2 appends the topology-optimization command after the TPMS ones.
     assert out["toolbar"] == ["FreeLattice_Gyroid", "FreeLattice_SchwarzP",
-                              "FreeLattice_Diamond"]
+                              "FreeLattice_Diamond", "FreeLattice_TopOpt"]
     expected = {"FreeLattice_Gyroid": "tpms_gyroid.svg",
                 "FreeLattice_SchwarzP": "tpms_schwarz_p.svg",
                 "FreeLattice_Diamond": "tpms_diamond.svg",
-                "FreeLattice_Genera": "tpms_gyroid.svg"}
+                "FreeLattice_Genera": "tpms_gyroid.svg",
+                "FreeLattice_TopOpt": "topopt.svg"}
     for cmd, icon in expected.items():
         pix = out["pixmaps"][cmd]
         assert pix == os.path.join(icon_dir, icon)
