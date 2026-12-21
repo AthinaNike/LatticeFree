@@ -22,8 +22,14 @@ apart.
 
 ---
 <img width="1355" height="817" alt="Screenshot 2026-12-21 alle 11 35 10" src="https://github.com/user-attachments/assets/3d7b1973-c42b-4504-b724-73da8d957a36" />
+<img width="1244" height="780" alt="Screenshot 2026-12-21 alle 12 28 55" src="https://github.com/user-attachments/assets/476c7259-3559-4cff-9179-699aa8f1712e" />
+<img width="601" height="782" alt="Screenshot 2026-12-21 alle 12 29 47" src="https://github.com/user-attachments/assets/77936299-c37f-4067-9216-3385fccd010e" />
 
-## What's new in V2
+
+<img width="762" height="657" alt="Screenshot 2026-12-21 alle 12 30 35" src="https://github.com/user-attachments/assets/71a20e78-5c91-4494-a595-a6a41a7fb5e7" />
+<img width="601" height="782" alt="Screenshot 2026-12-21 alle 12 29 47" src="https://github.com/user-attachments/assets/ac5f8d32-884a-490a-b5ad-48674be31fc3" />
+# What's new in V2<img width="1355" height="898" alt="Screenshot 2026-12-21 alle 12 33 32" src="https://github.com/user-attachments/assets/b1e8b525-7802-4c5e-a9e0-f3dc44815151" />
+
 
 ### Topology optimization — variable lattice density
 A new toolbar button, **Topology optimization**, computes the optimal relative
