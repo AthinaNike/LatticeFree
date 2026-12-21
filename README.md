@@ -21,6 +21,7 @@ apart.
 > cube here to make the repo landing page speak for itself.
 
 ---
+<img width="1355" height="817" alt="Screenshot 2026-12-21 alle 11 35 10" src="https://github.com/user-attachments/assets/3d7b1973-c42b-4504-b724-73da8d957a36" />
 
 ## What's new in V2
 
